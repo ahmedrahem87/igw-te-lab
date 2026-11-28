@@ -9,6 +9,14 @@ if ! command -v docker >/dev/null 2>&1; then
   curl -fsSL https://get.docker.com | sudo sh
 fi
 
+# Virtual NICs leave TCP checksums to be filled in by hardware that does not exist in EVE-NG.
+# The vSIM drops those packets (ping works, every TCP port times out), so compute them in software.
+FIRST_IP=$(grep -o '[0-9.]*:57400' gnmic.yml | head -1 | cut -d: -f1)
+MGMT_IF=$(ip -o route get "$FIRST_IP" | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+echo "== Disabling TX checksum offload on $MGMT_IF (management NIC) =="
+command -v ethtool >/dev/null 2>&1 || sudo apt-get install -y ethtool
+sudo ethtool -K "$MGMT_IF" tx off || true
+
 echo "== Checking the routers' gRPC port (57400) =="
 for ip in $(grep -o '[0-9.]*:57400' gnmic.yml | cut -d: -f1); do
   if timeout 2 bash -c "</dev/tcp/$ip/57400" 2>/dev/null; then echo "  $ip  ok"; else echo "  $ip  NOT REACHABLE"; fi
