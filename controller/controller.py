@@ -177,12 +177,27 @@ def plan(node, port, state):
         (worst, hops, ids), path = best
         n = 1 + max([int(l["name"].rsplit("-", 1)[1]) for l in autos] or [0])
         name = f"auto-{dst}-{n}"
-        new.append({"name": name, "path": name, "head": head, "dst": dst, "links": list(ids),
+        # The VPRN only load-shares over tunnels with the SAME metric, and a detour is longer than
+        # the direct path. So give the new LSP the metric of the best LSP already in use.
+        costs = [existing_metric(l, down) for l in mine]
+        metric = min([c for c in costs if c] or [sum(l["metric"] for l, _ in path)])
+        new.append({"name": name, "path": name, "head": head, "dst": dst, "links": list(ids), "metric": metric,
                     "hops": [out_end(l, frm)[2] for l, frm in path],
                     "via": " > ".join([head] + [out_end(l, frm)[1] for l, frm in path]),
                     "reason": f"{node} {port} congested", "created": time.strftime("%F %T")})
         log(f"{head}->{dst}: new LSP {name} via {new[-1]['via']} (max util {worst:.0%}, {hops} hops)")
     return new
+
+
+def existing_metric(lsp, down):
+    """Tunnel metric of an LSP that is up now, else None."""
+    if lsp.get("metric"):
+        return lsp["metric"]
+    if lsp["links"]:
+        if all(link_up(LINKS[i], down) for i in lsp["links"]):
+            return sum(LINKS[i]["metric"] for i in lsp["links"])
+        return None
+    return distances(lsp["head"], down).get(lsp["dst"])
 
 
 def path_nodes(lsp):
@@ -196,7 +211,7 @@ def create_cmds(lsp):
         P, L = f'/configure router mpls path "{lsp["path"]}"', f'/configure router mpls lsp "{lsp["name"]}"'
         return ([f"{P} hop {i} {ip} strict" for i, ip in enumerate(lsp["hops"], start=1)]
                 + [f"{P} no shutdown", f"{L} to {to}", f"{L} path-computation-method local-cspf",
-                   f'{L} primary "{lsp["path"]}"', f"{L} no shutdown"])
+                   f"{L} metric {lsp['metric']}", f'{L} primary "{lsp["path"]}"', f"{L} no shutdown"])
     M = '/configure router "Base" mpls'
     c = [f'{M} path "{lsp["path"]}" admin-state enable']
     for i, ip in enumerate(lsp["hops"], start=1):
@@ -206,6 +221,7 @@ def create_cmds(lsp):
                 f'{M} lsp "{lsp["name"]}" type p2p-rsvp',
                 f'{M} lsp "{lsp["name"]}" to {to}',
                 f'{M} lsp "{lsp["name"]}" path-computation-method local-cspf',
+                f'{M} lsp "{lsp["name"]}" metric {lsp["metric"]}',
                 f'{M} lsp "{lsp["name"]}" primary "{lsp["path"]}" admin-state enable']
 
 
