@@ -39,6 +39,7 @@ services:
     build: ../controller
     environment:
       PROM_URL: http://prometheus:9090
+      CLI_MODE: classic       # routers run classic CLI; use "md" for model-driven
       DRY_RUN: "1"            # 1 = only log the commands; set to 0 to push LSPs to the routers
       SROS_USER: admin
       SROS_PASS: admin        # lab default

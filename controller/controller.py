@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 TOPO = json.loads((HERE / "topology.json").read_text())
 PROM_URL = os.environ.get("PROM_URL", "http://localhost:9090")
 DRY_RUN = os.environ.get("DRY_RUN", "1") != "0"
+CLI_MODE = os.environ.get("CLI_MODE", "classic")      # "classic" or "md" (model-driven)
 USER = os.environ.get("SROS_USER", "admin")
 PASS = os.environ.get("SROS_PASS", "admin")
 THRESHOLD = float(os.environ.get("UTIL_THRESHOLD", "0.8"))
@@ -189,12 +190,17 @@ def path_nodes(lsp):
 
 # ------------------------------ router push --------------------------------
 def create_cmds(lsp):
+    to = TOPO["nodes"][lsp["dst"]]["loopback"]
+    if CLI_MODE == "classic":
+        P, L = f'/configure router mpls path "{lsp["path"]}"', f'/configure router mpls lsp "{lsp["name"]}"'
+        return ([f"{P} hop {i} {ip} strict" for i, ip in enumerate(lsp["hops"], start=1)]
+                + [f"{P} no shutdown", f"{L} to {to}", f"{L} path-computation-method local-cspf",
+                   f'{L} primary "{lsp["path"]}"', f"{L} no shutdown"])
     M = '/configure router "Base" mpls'
     c = [f'{M} path "{lsp["path"]}" admin-state enable']
     for i, ip in enumerate(lsp["hops"], start=1):
         c += [f'{M} path "{lsp["path"]}" hop {i} ip-address {ip}',
               f'{M} path "{lsp["path"]}" hop {i} type strict']
-    to = TOPO["nodes"][lsp["dst"]]["loopback"]
     return c + [f'{M} lsp "{lsp["name"]}" admin-state enable',
                 f'{M} lsp "{lsp["name"]}" type p2p-rsvp',
                 f'{M} lsp "{lsp["name"]}" to {to}',
@@ -203,6 +209,10 @@ def create_cmds(lsp):
 
 
 def delete_cmds(lsp):
+    if CLI_MODE == "classic":
+        M = "/configure router mpls"
+        return [f'{M} lsp "{lsp["name"]}" shutdown', f'{M} no lsp "{lsp["name"]}"',
+                f'{M} path "{lsp["path"]}" shutdown', f'{M} no path "{lsp["path"]}"']
     M = '/configure router "Base" mpls'
     return [f'{M} delete lsp "{lsp["name"]}"', f'{M} delete path "{lsp["path"]}"']
 
@@ -216,10 +226,16 @@ def push(node, cmds):
     from netmiko import ConnectHandler
     with ConnectHandler(device_type="nokia_sros", host=TOPO["nodes"][node]["mgmt"],
                         username=USER, password=PASS) as conn:
-        conn.send_config_set(cmds, exit_config_mode=False)
-        conn.commit()
-        conn.exit_config_mode()
-    log(f"  [{node}] committed")
+        if CLI_MODE == "classic":                 # classic CLI applies each line immediately
+            for c in cmds:
+                out = conn.send_command_timing(c)
+                if "Error" in out or "MINOR" in out or "MAJOR" in out:
+                    raise RuntimeError(f"{node} rejected '{c}': {out.strip()}")
+        else:
+            conn.send_config_set(cmds, exit_config_mode=False)
+            conn.commit()
+            conn.exit_config_mode()
+    log(f"  [{node}] applied")
 
 
 # ------------------------------ actions ------------------------------------
@@ -287,5 +303,5 @@ if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "--test":
         handle_congestion(sys.argv[2], sys.argv[3])
     else:
-        log(f"controller on :8080  dry_run={DRY_RUN}  prometheus={PROM_URL}")
+        log(f"controller on :8080  cli={CLI_MODE}  dry_run={DRY_RUN}  prometheus={PROM_URL}")
         HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

@@ -18,6 +18,11 @@ flows over the old and new LSPs.
 dry-run. The SR OS syntax and the gNMI metric names are written from knowledge of release 22
 and must be checked on the first node (section 3 and 5).
 
+> **CLI mode:** the routers now run in **classic CLI** mode (model-driven mode made the vSIMs
+> reload). The files in `configs/` are still in MD-CLI syntax and were applied before the
+> switch. Telemetry needs only gRPC, and the controller pushes classic CLI commands
+> (`CLI_MODE: classic` in `monitoring/docker-compose.yml`).
+
 ## 1. Design
 
 | Item | Value |
