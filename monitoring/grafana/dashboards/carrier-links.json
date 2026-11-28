@@ -1,0 +1,78 @@
+{
+  "uid": "igw-te-carrier",
+  "title": "IGW TE Lab - Carrier Links",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "bargauge",
+      "title": "Carrier link utilization, POP to IGW (download)",
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "link:util:ratio{source=~\"POP.*\", port_port_id=~\"1/1/c[234]/1\"}",
+          "legendFormat": "{{source}} {{port_port_id}}",
+          "instant": true
+        }
+      ],
+      "options": { "orientation": "horizontal", "displayMode": "gradient" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.6 },
+              { "color": "red", "value": 0.8 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Carrier link rate (out, bit/s)",
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "gridPos": { "h": 10, "w": 16, "x": 0, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "link:out_bps{source=~\"POP.*\", port_port_id=~\"1/1/c[234]/1\"}",
+          "legendFormat": "{{source}} {{port_port_id}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "type": "alertlist",
+      "title": "Firing alerts",
+      "gridPos": { "h": 10, "w": 8, "x": 16, "y": 10 },
+      "options": { "stateFilter": { "firing": true, "pending": true }, "datasource": "Prometheus" }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Core and POP internal links (out, bit/s)",
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 20 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "link:out_bps{port_port_id=~\"1/1/c[15]/1\"}",
+          "legendFormat": "{{source}} {{port_port_id}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "min": 0 }, "overrides": [] }
+    }
+  ]
+}

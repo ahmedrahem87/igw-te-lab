@@ -1,0 +1,16 @@
+route:
+  receiver: none
+  group_by: [alertname, source, port_port_id]
+  group_wait: 0s
+  group_interval: 30s
+  routes:
+    - matchers: ['alertname="CarrierLinkCongested"']
+      receiver: te-controller
+      repeat_interval: 3m     # still congested after 3 min -> controller adds another LSP
+
+receivers:
+  - name: none
+  - name: te-controller
+    webhook_configs:
+      - url: http://controller:8080/alert
+        send_resolved: true

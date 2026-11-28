@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: igw-te
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

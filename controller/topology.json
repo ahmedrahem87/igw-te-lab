@@ -1,0 +1,411 @@
+{
+ "capacity_bps": 2000000,
+ "nodes": {
+  "DC01-IGW01": {
+   "loopback": "10.255.0.1",
+   "mgmt": "192.168.100.101",
+   "role": "igw"
+  },
+  "DC01-IGW02": {
+   "loopback": "10.255.0.2",
+   "mgmt": "192.168.100.102",
+   "role": "igw"
+  },
+  "DC02-IGW01": {
+   "loopback": "10.255.0.3",
+   "mgmt": "192.168.100.103",
+   "role": "igw"
+  },
+  "DC02-IGW02": {
+   "loopback": "10.255.0.4",
+   "mgmt": "192.168.100.104",
+   "role": "igw"
+  },
+  "POP01-R01": {
+   "loopback": "10.255.0.11",
+   "mgmt": "192.168.100.111",
+   "role": "pop"
+  },
+  "POP01-R02": {
+   "loopback": "10.255.0.12",
+   "mgmt": "192.168.100.112",
+   "role": "pop"
+  },
+  "POP02-R01": {
+   "loopback": "10.255.0.21",
+   "mgmt": "192.168.100.121",
+   "role": "pop"
+  },
+  "POP02-R02": {
+   "loopback": "10.255.0.22",
+   "mgmt": "192.168.100.122",
+   "role": "pop"
+  }
+ },
+ "links": [
+  {
+   "id": 1,
+   "a": "POP01-R01",
+   "a_port": "1/1/c1/1",
+   "a_ip": "10.0.1.0",
+   "b": "POP01-R02",
+   "b_port": "1/1/c1/1",
+   "b_ip": "10.0.1.1",
+   "metric": 10,
+   "kind": "pop"
+  },
+  {
+   "id": 2,
+   "a": "POP02-R01",
+   "a_port": "1/1/c1/1",
+   "a_ip": "10.0.2.0",
+   "b": "POP02-R02",
+   "b_port": "1/1/c1/1",
+   "b_ip": "10.0.2.1",
+   "metric": 10,
+   "kind": "pop"
+  },
+  {
+   "id": 3,
+   "a": "POP01-R01",
+   "a_port": "1/1/c2/1",
+   "a_ip": "10.0.3.0",
+   "b": "DC01-IGW01",
+   "b_port": "1/1/c2/1",
+   "b_ip": "10.0.3.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 4,
+   "a": "POP01-R01",
+   "a_port": "1/1/c3/1",
+   "a_ip": "10.0.4.0",
+   "b": "DC01-IGW01",
+   "b_port": "1/1/c3/1",
+   "b_ip": "10.0.4.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 5,
+   "a": "POP01-R02",
+   "a_port": "1/1/c2/1",
+   "a_ip": "10.0.5.0",
+   "b": "DC01-IGW02",
+   "b_port": "1/1/c2/1",
+   "b_ip": "10.0.5.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 6,
+   "a": "POP01-R02",
+   "a_port": "1/1/c3/1",
+   "a_ip": "10.0.6.0",
+   "b": "DC01-IGW02",
+   "b_port": "1/1/c3/1",
+   "b_ip": "10.0.6.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 7,
+   "a": "POP02-R01",
+   "a_port": "1/1/c2/1",
+   "a_ip": "10.0.7.0",
+   "b": "DC02-IGW01",
+   "b_port": "1/1/c2/1",
+   "b_ip": "10.0.7.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 8,
+   "a": "POP02-R01",
+   "a_port": "1/1/c3/1",
+   "a_ip": "10.0.8.0",
+   "b": "DC02-IGW01",
+   "b_port": "1/1/c3/1",
+   "b_ip": "10.0.8.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 9,
+   "a": "POP02-R02",
+   "a_port": "1/1/c2/1",
+   "a_ip": "10.0.9.0",
+   "b": "DC02-IGW02",
+   "b_port": "1/1/c2/1",
+   "b_ip": "10.0.9.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 10,
+   "a": "POP02-R02",
+   "a_port": "1/1/c3/1",
+   "a_ip": "10.0.10.0",
+   "b": "DC02-IGW02",
+   "b_port": "1/1/c3/1",
+   "b_ip": "10.0.10.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 11,
+   "a": "POP01-R01",
+   "a_port": "1/1/c4/1",
+   "a_ip": "10.0.11.0",
+   "b": "DC02-IGW01",
+   "b_port": "1/1/c4/1",
+   "b_ip": "10.0.11.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 12,
+   "a": "POP01-R02",
+   "a_port": "1/1/c4/1",
+   "a_ip": "10.0.12.0",
+   "b": "DC02-IGW02",
+   "b_port": "1/1/c4/1",
+   "b_ip": "10.0.12.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 13,
+   "a": "POP02-R01",
+   "a_port": "1/1/c4/1",
+   "a_ip": "10.0.13.0",
+   "b": "DC01-IGW01",
+   "b_port": "1/1/c4/1",
+   "b_ip": "10.0.13.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 14,
+   "a": "POP02-R02",
+   "a_port": "1/1/c4/1",
+   "a_ip": "10.0.14.0",
+   "b": "DC01-IGW02",
+   "b_port": "1/1/c4/1",
+   "b_ip": "10.0.14.1",
+   "metric": 100,
+   "kind": "carrier"
+  },
+  {
+   "id": 15,
+   "a": "DC01-IGW01",
+   "a_port": "1/1/c1/1",
+   "a_ip": "10.0.15.0",
+   "b": "DC01-IGW02",
+   "b_port": "1/1/c1/1",
+   "b_ip": "10.0.15.1",
+   "metric": 20,
+   "kind": "core"
+  },
+  {
+   "id": 16,
+   "a": "DC02-IGW01",
+   "a_port": "1/1/c1/1",
+   "a_ip": "10.0.16.0",
+   "b": "DC02-IGW02",
+   "b_port": "1/1/c1/1",
+   "b_ip": "10.0.16.1",
+   "metric": 20,
+   "kind": "core"
+  },
+  {
+   "id": 17,
+   "a": "DC01-IGW01",
+   "a_port": "1/1/c5/1",
+   "a_ip": "10.0.17.0",
+   "b": "DC02-IGW01",
+   "b_port": "1/1/c5/1",
+   "b_ip": "10.0.17.1",
+   "metric": 50,
+   "kind": "core"
+  },
+  {
+   "id": 18,
+   "a": "DC01-IGW02",
+   "a_port": "1/1/c5/1",
+   "a_ip": "10.0.18.0",
+   "b": "DC02-IGW02",
+   "b_port": "1/1/c5/1",
+   "b_ip": "10.0.18.1",
+   "metric": 50,
+   "kind": "core"
+  }
+ ],
+ "lsps": [
+  {
+   "name": "to-DC01-IGW01-1",
+   "head": "POP01-R01",
+   "dst": "DC01-IGW01",
+   "path": "via-1-1-c2-1",
+   "links": [
+    3
+   ]
+  },
+  {
+   "name": "to-DC01-IGW01-2",
+   "head": "POP01-R01",
+   "dst": "DC01-IGW01",
+   "path": "via-1-1-c3-1",
+   "links": [
+    4
+   ]
+  },
+  {
+   "name": "to-DC01-IGW02-1",
+   "head": "POP01-R01",
+   "dst": "DC01-IGW02",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC02-IGW01-1",
+   "head": "POP01-R01",
+   "dst": "DC02-IGW01",
+   "path": "via-1-1-c4-1",
+   "links": [
+    11
+   ]
+  },
+  {
+   "name": "to-DC02-IGW02-1",
+   "head": "POP01-R01",
+   "dst": "DC02-IGW02",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC01-IGW01-1",
+   "head": "POP01-R02",
+   "dst": "DC01-IGW01",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC01-IGW02-1",
+   "head": "POP01-R02",
+   "dst": "DC01-IGW02",
+   "path": "via-1-1-c2-1",
+   "links": [
+    5
+   ]
+  },
+  {
+   "name": "to-DC01-IGW02-2",
+   "head": "POP01-R02",
+   "dst": "DC01-IGW02",
+   "path": "via-1-1-c3-1",
+   "links": [
+    6
+   ]
+  },
+  {
+   "name": "to-DC02-IGW01-1",
+   "head": "POP01-R02",
+   "dst": "DC02-IGW01",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC02-IGW02-1",
+   "head": "POP01-R02",
+   "dst": "DC02-IGW02",
+   "path": "via-1-1-c4-1",
+   "links": [
+    12
+   ]
+  },
+  {
+   "name": "to-DC01-IGW01-1",
+   "head": "POP02-R01",
+   "dst": "DC01-IGW01",
+   "path": "via-1-1-c4-1",
+   "links": [
+    13
+   ]
+  },
+  {
+   "name": "to-DC01-IGW02-1",
+   "head": "POP02-R01",
+   "dst": "DC01-IGW02",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC02-IGW01-1",
+   "head": "POP02-R01",
+   "dst": "DC02-IGW01",
+   "path": "via-1-1-c2-1",
+   "links": [
+    7
+   ]
+  },
+  {
+   "name": "to-DC02-IGW01-2",
+   "head": "POP02-R01",
+   "dst": "DC02-IGW01",
+   "path": "via-1-1-c3-1",
+   "links": [
+    8
+   ]
+  },
+  {
+   "name": "to-DC02-IGW02-1",
+   "head": "POP02-R01",
+   "dst": "DC02-IGW02",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC01-IGW01-1",
+   "head": "POP02-R02",
+   "dst": "DC01-IGW01",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC01-IGW02-1",
+   "head": "POP02-R02",
+   "dst": "DC01-IGW02",
+   "path": "via-1-1-c4-1",
+   "links": [
+    14
+   ]
+  },
+  {
+   "name": "to-DC02-IGW01-1",
+   "head": "POP02-R02",
+   "dst": "DC02-IGW01",
+   "path": "loose",
+   "links": null
+  },
+  {
+   "name": "to-DC02-IGW02-1",
+   "head": "POP02-R02",
+   "dst": "DC02-IGW02",
+   "path": "via-1-1-c2-1",
+   "links": [
+    9
+   ]
+  },
+  {
+   "name": "to-DC02-IGW02-2",
+   "head": "POP02-R02",
+   "dst": "DC02-IGW02",
+   "path": "via-1-1-c3-1",
+   "links": [
+    10
+   ]
+  }
+ ]
+}
