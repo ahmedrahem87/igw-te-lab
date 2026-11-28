@@ -40,7 +40,8 @@ services:
     environment:
       PROM_URL: http://prometheus:9090
       CLI_MODE: classic       # routers run classic CLI; use "md" for model-driven
-      DRY_RUN: "1"            # 1 = only log the commands; set to 0 to push LSPs to the routers
+      # 1 = only log the commands. To push LSPs for real:  sudo DRY_RUN=0 docker compose up -d controller
+      DRY_RUN: "${DRY_RUN:-1}"
       SROS_USER: admin
       SROS_PASS: admin        # lab default
       UTIL_THRESHOLD: "0.8"

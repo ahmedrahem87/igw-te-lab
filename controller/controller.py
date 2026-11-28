@@ -246,13 +246,19 @@ def handle_congestion(node, port):
             return []
         state = load_state()
         new = plan(node, port, state)
+        done = []
         for lsp in new:
-            push(lsp["head"], create_cmds(lsp))
+            try:                                  # one unreachable head-end must not block the others
+                push(lsp["head"], create_cmds(lsp))
+            except Exception as e:
+                log(f"  [{lsp['head']}] FAILED, LSP {lsp['name']} not created: {e!r}")
+                continue
             state["auto_lsps"].append(lsp)
-        if new:
+            done.append(lsp)
+        if done:
             last_action[(node, port)] = time.time()
             save_state(state)
-        return new
+        return done
 
 
 def cleanup():
