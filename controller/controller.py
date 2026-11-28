@@ -65,9 +65,9 @@ def live_view():
     util, down = {}, set()
     try:
         for s in prom("link:util:ratio"):
-            util[(s["metric"]["source"], s["metric"]["port_port_id"])] = float(s["value"][1])
+            util[(s["metric"]["source"].upper(), s["metric"]["port_port_id"])] = float(s["value"][1])
         for s in prom("state_port_oper_state == 0"):
-            down.add((s["metric"]["source"], s["metric"]["port_port_id"]))
+            down.add((s["metric"]["source"].upper(), s["metric"]["port_port_id"]))
     except Exception as e:                      # keep working on topology only
         log(f"WARN Prometheus not reachable ({e}); assuming idle links")
     return util, down
@@ -290,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
             log(f"alert {a.get('status')}: {lab.get('source')} {lab.get('port_port_id')}")
             if a.get("status") == "firing":
                 try:
-                    created += handle_congestion(lab["source"], lab["port_port_id"])
+                    created += handle_congestion(lab["source"].upper(), lab["port_port_id"])
                 except Exception as e:
                     log(f"ERROR {e!r}")
         self.reply({"created": [l["name"] for l in created]})

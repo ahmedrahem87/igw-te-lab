@@ -14,7 +14,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "link:util:ratio{source=~\"POP.*\", port_port_id=~\"1/1/c[234]/1\"}",
+          "expr": "link:util:ratio{source=~\"(?i)pop.*\", port_port_id=~\"1/1/c[234]/1\"}",
           "legendFormat": "{{source}} {{port_port_id}}",
           "instant": true
         }
@@ -46,7 +46,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "link:out_bps{source=~\"POP.*\", port_port_id=~\"1/1/c[234]/1\"}",
+          "expr": "link:out_bps{source=~\"(?i)pop.*\", port_port_id=~\"1/1/c[234]/1\"}",
           "legendFormat": "{{source}} {{port_port_id}}"
         }
       ],

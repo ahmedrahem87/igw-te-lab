@@ -12,7 +12,7 @@ groups:
 
       # Download direction: POP routers send towards the IGWs on ports 1/1/c2/1, 1/1/c3/1, 1/1/c4/1.
       - alert: CarrierLinkCongested
-        expr: link:util:ratio{source=~"POP.*", port_port_id=~"1/1/c[234]/1"} > 0.8
+        expr: link:util:ratio{source=~"(?i)pop.*", port_port_id=~"1/1/c[234]/1"} > 0.8
         for: 30s
         labels:
           severity: critical
@@ -20,7 +20,7 @@ groups:
           summary: "{{ $labels.source }} port {{ $labels.port_port_id }} at {{ $value | humanizePercentage }}"
 
       - alert: CarrierLinkDown
-        expr: state_port_oper_state{source=~"POP.*", port_port_id=~"1/1/c[234]/1"} == 0
+        expr: state_port_oper_state{source=~"(?i)pop.*", port_port_id=~"1/1/c[234]/1"} == 0
         for: 10s
         labels:
           severity: warning
