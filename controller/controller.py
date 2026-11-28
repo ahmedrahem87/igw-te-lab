@@ -9,6 +9,7 @@ auto-bind ECMP then spreads flows over the old and the new LSPs.
 Endpoints:  POST /alert   Alertmanager webhook
             GET  /state   LSPs created by the controller
             POST /cleanup remove every LSP created by the controller
+            POST /reset   forget the recorded LSPs without touching the routers
 Test without Alertmanager:  python controller.py --test POP01-R01 1/1/c2/1
 """
 import json
@@ -257,7 +258,8 @@ def handle_congestion(node, port):
             done.append(lsp)
         if done:
             last_action[(node, port)] = time.time()
-            save_state(state)
+            if not DRY_RUN:                       # a dry run creates nothing, so it must remember nothing
+                save_state(state)
         return done
 
 
@@ -265,7 +267,10 @@ def cleanup():
     with LOCK:
         state = load_state()
         for lsp in state["auto_lsps"]:
-            push(lsp["head"], delete_cmds(lsp))
+            try:
+                push(lsp["head"], delete_cmds(lsp))
+            except Exception as e:                # already gone or router offline: forget it anyway
+                log(f"  [{lsp['head']}] could not remove {lsp['name']}: {e!r}")
         removed = len(state["auto_lsps"])
         save_state({"auto_lsps": []})
         return removed
@@ -286,6 +291,11 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if self.path == "/cleanup":
             return self.reply({"removed": cleanup()})
+        if self.path == "/reset":                 # forget recorded LSPs without touching the routers
+            with LOCK:
+                save_state({"auto_lsps": []})
+                last_action.clear()
+            return self.reply({"reset": True})
         if self.path != "/alert":
             return self.reply({"error": "not found"}, 404)
         created = []
