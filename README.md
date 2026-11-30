@@ -134,7 +134,7 @@ docker compose up -d --build
 | Prometheus | http://VM:9090 |
 | Alertmanager | http://VM:9093 |
 | gnmic metrics | http://VM:9804/metrics |
-| Controller state | http://VM:8080/state |
+| Controller page: live topology, event history, active automatic LSPs, remove button | http://VM:8080 |
 
 First check http://VM:9804/metrics. The rules expect `state_port_statistics_out_octets` and
 `state_port_oper_state` with labels `source` and `port_port_id`. If the names differ on your
@@ -143,6 +143,23 @@ release, send me a few lines of that page and I will adjust `rules.yml`.
 The controller starts with `DRY_RUN=1`: it only logs the commands it would send
 (`docker compose logs -f controller`). When the commands look right, set `DRY_RUN: "0"` in
 `docker-compose.yml` and run `docker compose up -d`.
+
+### Controller page
+
+`http://VM:8080` shows what the controller sees and does, without reading logs or code:
+
+- **Live topology:** every link coloured by utilisation, failed links dotted, routers without
+  telemetry dimmed, and each automatic LSP drawn as a moving purple line along its path.
+- **Event history:** one plain-language line per event (congestion, LSP created, push failed,
+  congestion cleared) with the exact commands sent to the router.
+- **Active automatic LSPs** with a "Remove all" button (same as `POST /cleanup`).
+
+Grafana marks each LSP creation as a purple line on the graphs. To see the page with simulated
+data on any PC with Python (no routers needed): `python controller/demo.py`, then open
+http://localhost:8080.
+
+The page has no login. That is fine in the lab; in production it must sit behind authentication,
+because the button changes router configuration.
 
 ## 6. Test scenario
 

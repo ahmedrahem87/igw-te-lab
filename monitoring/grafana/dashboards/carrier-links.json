@@ -4,7 +4,35 @@
   "schemaVersion": 39,
   "refresh": "5s",
   "time": { "from": "now-15m", "to": "now" },
+  "annotations": {
+    "list": [
+      {
+        "name": "Controller created an LSP",
+        "datasource": { "type": "prometheus", "uid": "prom" },
+        "enable": true,
+        "iconColor": "purple",
+        "expr": "increase(te_controller_lsps_created_total[20s]) > 0",
+        "step": "10s",
+        "titleFormat": "Controller created an LSP"
+      }
+    ]
+  },
   "panels": [
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Controller (details on port 8080 of this server)",
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 29 },
+      "targets": [
+        { "refId": "A", "expr": "te_controller_auto_lsps", "legendFormat": "Automatic LSPs active", "instant": true },
+        { "refId": "B", "expr": "te_controller_lsps_created_total", "legendFormat": "LSPs created since start", "instant": true },
+        { "refId": "C", "expr": "te_controller_push_failures_total", "legendFormat": "Failed pushes since start", "instant": true },
+        { "refId": "D", "expr": "te_controller_dry_run", "legendFormat": "Dry run (1 = yes)", "instant": true }
+      ],
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "value_and_name" },
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] }
+    },
     {
       "id": 1,
       "type": "bargauge",

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IGW TE Controller</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --panel: #ffffff; --ink: #18212d; --muted: #5d6b7c; --line: #d9dfe7;
+    --ok: #1f9d55; --warn: #d98a00; --bad: #d63a3a; --idle: #a9b3c1; --auto: #7a3ff2;
+    --pop: #c96a14; --igw: #1667c5; --site: #eef1f6; --code: #f1f3f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141b; --panel: #171e28; --ink: #e6ebf2; --muted: #93a1b3; --line: #2a3442;
+      --ok: #3ecf7c; --warn: #f2b23a; --bad: #ff6b6b; --idle: #536072; --auto: #b08cff;
+      --pop: #f0a25a; --igw: #6fb1ff; --site: #131a23; --code: #101620;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 14px 20px;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  h2 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
+  .badge { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid; }
+  .badge.live { color: var(--bad); } .badge.dry { color: var(--warn); } .badge.demo { color: var(--auto); }
+  .meta { color: var(--muted); font-size: 12.5px; margin-left: auto; text-align: right; }
+  main { padding: 16px 20px 28px; display: grid; gap: 16px; max-width: 1500px; margin: 0 auto; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .kpi b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .kpi span { color: var(--muted); font-size: 12.5px; }
+  .kpi.bad b { color: var(--bad); } .kpi.auto b { color: var(--auto); } .kpi.ok b { color: var(--ok); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .panel > .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 12.5px; margin-left: auto; }
+  .legend i { display: inline-block; width: 22px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .site { fill: var(--site); stroke: var(--line); }
+  .sitelabel { fill: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .6px; }
+  .node rect { fill: var(--panel); stroke-width: 2; }
+  .node text { fill: var(--ink); font-size: 12.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .node.pop rect { stroke: var(--pop); } .node.igw rect { stroke: var(--igw); }
+  .node.offline { opacity: .45; } .node.offline rect { stroke-dasharray: 4 3; }
+  .link { fill: none; stroke-width: 4; stroke-linecap: round; }
+  .link.down { stroke-dasharray: 3 7; }
+  .lsp { fill: none; stroke: var(--auto); stroke-width: 3; stroke-dasharray: 9 7; stroke-linecap: round;
+         animation: flow 1.1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -16; } }
+  @media (prefers-reduced-motion: reduce) { .lsp { animation: none; } }
+  .pct rect { fill: var(--panel); stroke: var(--line); }
+  .pct text { font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central;
+              font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 4px 8px 6px 0; }
+  td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .scroll { overflow-x: auto; }
+  .empty { color: var(--muted); padding: 14px 0 6px; }
+  button { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+           border: 1px solid var(--bad); color: var(--bad); background: transparent; margin-left: auto; }
+  button:hover:not(:disabled) { background: var(--bad); color: var(--panel); }
+  button:disabled { opacity: .4; cursor: default; }
+  .events { max-height: 520px; overflow-y: auto; }
+  .ev { display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .ev:first-child { border-top: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--idle); }
+  .ev.alert .dot, .ev.failed .dot { background: var(--bad); } .ev.created .dot { background: var(--auto); }
+  .ev.resolved .dot { background: var(--ok); } .ev.dryrun .dot { background: var(--warn); }
+  .ev time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ev .err { color: var(--bad); font-size: 12.5px; }
+  details { margin-top: 4px; } summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  pre { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+        font: 12px/1.5 ui-monospace, Consolas, monospace; overflow-x: auto; }
+  .path { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IGW TE Controller</h1>
+  <span id="mode" class="badge dry">…</span>
+  <span id="demo" class="badge demo" hidden>DEMO DATA</span>
+  <div class="meta" id="meta">connecting…</div>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <div class="head">
+      <h2>Live topology</h2>
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i>below 60 %</span>
+        <span><i style="background:var(--warn)"></i>60 to 80 %</span>
+        <span><i style="background:var(--bad)"></i>congested</span>
+        <span><i style="background:var(--idle)"></i>no data / down (dotted)</span>
+        <span><i style="background:var(--auto)"></i>automatic LSP</span>
+      </div>
+    </div>
+    <svg id="topo" viewBox="0 0 1000 540" role="img" aria-label="Network topology with link utilisation"></svg>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <div class="head">
+        <h2>Active automatic LSPs</h2>
+        <button id="cleanup" disabled>Remove all</button>
+      </div>
+      <div class="scroll" id="lsps"></div>
+    </section>
+    <section class="panel">
+      <div class="head"><h2>Event history</h2></div>
+      <div class="events" id="events"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const POS = {
+  "POP02-R01": [130, 85], "POP02-R02": [330, 85], "POP01-R01": [670, 85], "POP01-R02": [870, 85],
+  "DC02-IGW01": [160, 405], "DC02-IGW02": [360, 470], "DC01-IGW01": [640, 405], "DC01-IGW02": [840, 470]
+};
+const SITES = [[40, 28, 380, 114, "POP02"], [580, 28, 380, 114, "POP01"], [60, 348, 880, 178, "CORE"]];
+let lastEvents = "", threshold = 0.8;
+
+function el(tag, attrs = {}, text) {
+  const e = tag === "svg" || ["g", "rect", "line", "text", "title", "path"].includes(tag)
+    ? document.createElementNS(NS, tag) : document.createElement(tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const pct = v => v == null ? "–" : Math.round(v * 100) + " %";
+function colour(v, up) {
+  if (!up || v == null) return "var(--idle)";
+  return v >= threshold ? "var(--bad)" : v >= 0.6 ? "var(--warn)" : "var(--ok)";
+}
+function position(nodes) {            // known names use the drawing's layout, others fall into rows
+  const pos = {}, extra = { pop: 0, igw: 0 };
+  for (const n of nodes) pos[n.name] = POS[n.name] || [120 + 190 * extra[n.role]++, n.role === "pop" ? 85 : 440];
+  return pos;
+}
+
+function drawTopology(d) {
+  const svg = document.getElementById("topo"), pos = position(d.nodes);
+  svg.replaceChildren();
+  for (const [x, y, w, h, name] of SITES) {
+    svg.append(el("rect", { class: "site", x, y, width: w, height: h, rx: 14 }));
+    svg.append(el("text", { class: "sitelabel", x: x + 14, y: y + (name === "CORE" ? h - 12 : 20) }, name));
+  }
+  const groups = {};
+  for (const l of d.links) (groups[[l.a, l.b].sort().join("|")] ||= []).push(l);
+  const labels = [], overlays = [];
+  for (const g of Object.values(groups)) g.forEach((l, i) => {
+    const [x1, y1] = pos[l.a], [x2, y2] = pos[l.b];
+    const len = Math.hypot(x2 - x1, y2 - y1), off = (i - (g.length - 1) / 2) * 11;
+    const ox = -(y2 - y1) / len * off, oy = (x2 - x1) / len * off;
+    const c = { x1: x1 + ox, y1: y1 + oy, x2: x2 + ox, y2: y2 + oy };
+    const worst = Math.max(l.util_ab ?? -1, l.util_ba ?? -1), v = worst < 0 ? null : worst;
+    const line = el("line", { ...c, class: "link" + (l.up ? "" : " down"), stroke: colour(v, l.up) });
+    line.append(el("title", {}, `${l.a} ${l.a_port}  <->  ${l.b} ${l.b_port}\n` +
+      `${l.a} out: ${pct(l.util_ab)}   ${l.b} out: ${pct(l.util_ba)}\n` +
+      (l.up ? "" : "LINK DOWN\n") + (l.lsps.length ? "automatic LSPs: " + l.lsps.join(", ") : "")));
+    svg.append(line);
+    if (l.lsps.length) overlays.push(el("line", { ...c, class: "lsp" }));
+    if (l.kind === "carrier" && (l.util_ab != null || !l.up)) {   // download direction: POP -> IGW
+      const t = 0.2 + 0.13 * i;
+      labels.push([c.x1 + (c.x2 - c.x1) * t, c.y1 + (c.y2 - c.y1) * t,
+                   l.up ? pct(l.util_ab) : "down", colour(l.util_ab, l.up)]);
+    }
+  });
+  overlays.forEach(o => svg.append(o));
+  for (const [x, y, text, fill] of labels) {
+    const g = el("g", { class: "pct" });
+    g.append(el("rect", { x: x - 21, y: y - 9, width: 42, height: 18, rx: 9 }));
+    g.append(el("text", { x, y, fill }, text));
+    svg.append(g);
+  }
+  for (const n of d.nodes) {
+    const [x, y] = pos[n.name];
+    const g = el("g", { class: `node ${n.role}` + (n.online === false ? " offline" : "") });
+    g.append(el("rect", { x: x - 62, y: y - 18, width: 124, height: 36, rx: 9 }));
+    g.append(el("text", { x, y }, n.name));
+    g.append(el("title", {}, `${n.name}\nloopback ${n.loopback}\nmanagement ${n.mgmt}` +
+      (n.online === false ? "\nno telemetry (offline)" : "")));
+    svg.append(g);
+  }
+}
+
+function drawKpis(d) {
+  const hot = d.links.filter(l => l.up && Math.max(l.util_ab ?? 0, l.util_ba ?? 0) >= d.threshold).length;
+  const down = d.links.filter(l => !l.up).length;
+  const online = d.nodes.filter(n => n.online).length;
+  const items = [
+    [d.auto_lsps.length, "automatic LSPs active", d.auto_lsps.length ? "auto" : ""],
+    [hot, "links congested now", hot ? "bad" : "ok"],
+    [down, "links down", down ? "bad" : "ok"],
+    [d.prometheus_ok ? `${online} / ${d.nodes.length}` : "–", "routers sending telemetry", ""],
+    [d.counters.created, "LSPs created since start", ""],
+    [d.counters.failed, "failed pushes since start", d.counters.failed ? "bad" : ""]
+  ];
+  const box = document.getElementById("kpis");
+  box.replaceChildren(...items.map(([v, label, cls]) => {
+    const k = el("div", { class: "kpi " + cls });
+    k.append(el("b", {}, String(v)), el("span", {}, label));
+    return k;
+  }));
+}
+
+function drawLsps(d) {
+  const box = document.getElementById("lsps");
+  document.getElementById("cleanup").disabled = !d.auto_lsps.length;
+  if (!d.auto_lsps.length) {
+    box.replaceChildren(el("div", { class: "empty" }, d.mode === "dry-run"
+      ? "None. The controller is in dry-run mode, so it only logs what it would create."
+      : "None. The controller adds one when a carrier link passes " + pct(d.threshold) + "."));
+    return;
+  }
+  const table = el("table");
+  const head = el("tr");
+  ["LSP", "Head-end", "Destination", "Path", "Metric", "Created", "Reason"].forEach(h => head.append(el("th", {}, h)));
+  table.append(head);
+  for (const l of d.auto_lsps) {
+    const tr = el("tr");
+    [l.name, l.head, l.dst, l.via, l.metric ?? "", l.created, l.reason].forEach((v, i) =>
+      tr.append(el("td", i === 3 ? { class: "path" } : {}, String(v))));
+    table.append(tr);
+  }
+  box.replaceChildren(table);
+}
+
+function drawEvents(d) {
+  const key = JSON.stringify(d.events.map(e => e.id));
+  if (key === lastEvents) return;            // keep opened command blocks open between refreshes
+  lastEvents = key;
+  const box = document.getElementById("events");
+  if (!d.events.length) return box.replaceChildren(el("div", { class: "empty" }, "No events yet."));
+  box.replaceChildren(...d.events.map(e => {
+    const row = el("div", { class: "ev " + e.kind }), body = el("div");
+    row.append(el("div", { class: "dot" }), body);
+    body.append(el("time", {}, e.time), el("div", {}, e.text));
+    if (e.error) body.append(el("div", { class: "err" }, "Router/SSH error: " + e.error));
+    if (e.commands) {
+      const det = el("details");
+      det.append(el("summary", {}, `Commands for ${e.node} (${e.commands.length})`), el("pre", {}, e.commands.join("\n")));
+      body.append(det);
+    }
+    return row;
+  }));
+}
+
+async function refresh() {
+  try {
+    const d = await (await fetch("api/status")).json();
+    threshold = d.threshold;
+    const mode = document.getElementById("mode");
+    mode.textContent = d.mode === "live" ? "LIVE: changes routers" : "DRY RUN: logs only";
+    mode.className = "badge " + (d.mode === "live" ? "live" : "dry");
+    document.getElementById("demo").hidden = !d.demo;
+    document.getElementById("meta").textContent =
+      `${d.cli} CLI · threshold ${pct(d.threshold)} · max ${d.max_auto} automatic LSPs per pair · ` +
+      `Prometheus ${d.prometheus_ok ? "connected" : "NOT reachable"} · ${d.now}`;
+    drawKpis(d); drawTopology(d); drawLsps(d); drawEvents(d);
+  } catch (err) {
+    document.getElementById("meta").textContent = "controller not reachable: " + err.message;
+  }
+}
+
+document.getElementById("cleanup").addEventListener("click", async () => {
+  if (!confirm("Remove every automatic LSP from the routers?\n\nTraffic moves back to the remaining LSPs.")) return;
+  await fetch("cleanup", { method: "POST" });
+  refresh();
+});
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
