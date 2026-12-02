@@ -25,6 +25,25 @@ controller.push = lambda node, cmds: None            # never touch a router in t
 
 LOAD = {}                                            # (node, port) -> utilisation ratio
 DOWN = set()
+UPLINK = {}                                          # POP router -> download utilisation of its ISP uplink
+CAP = controller.TOPO["capacity_bps"]
+
+
+def jitter(v):
+    return max(0, v + random.uniform(-0.01, 0.01)) if v else 0
+
+
+def bps_rows(direction):
+    """Fake link:out_bps / link:in_bps: what one end sends, the other end receives."""
+    rows = {}
+    for l in controller.LINKS.values():
+        a, b = (l["a"], l["a_port"]), (l["b"], l["b_port"])
+        rows[a] = LOAD.get(a if direction == "out" else b, 0) * CAP
+        rows[b] = LOAD.get(b if direction == "out" else a, 0) * CAP
+    for u in controller.UPLINKS:
+        down = UPLINK.get(u["node"], 0) * u["capacity_bps"]
+        rows[(u["node"], u["port"])] = down if direction == "in" else down * 0.08
+    return [(k, jitter(v / CAP) * CAP) for k, v in rows.items()]
 
 
 def set_load(after):
@@ -39,6 +58,7 @@ def set_load(after):
     LOAD[("POP01-R01", "1/1/c2/1")] = 0.49 if after else 0.95
     LOAD[("POP01-R01", "1/1/c4/1")] = 0.47 if after else 0.01
     LOAD[("DC02-IGW01", "1/1/c5/1")] = 0.47 if after else 0.04
+    UPLINK.update({"POP01-R01": 0.48, "POP01-R02": 0.31, "POP02-R01": 0.66, "POP02-R02": 0.22})
     DOWN.update({("POP01-R01", "1/1/c3/1"), ("DC01-IGW01", "1/1/c3/1")})
 
 
@@ -46,7 +66,9 @@ class FakeProm(BaseHTTPRequestHandler):
     def do_GET(self):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("query", [""])[0]
         if q.startswith("link:util:ratio"):
-            rows = [((n, p), max(0, v + random.uniform(-0.01, 0.01)) if v else 0) for (n, p), v in LOAD.items()]
+            rows = [(k, jitter(v)) for k, v in LOAD.items()]
+        elif q.startswith("link:out_bps") or q.startswith("link:in_bps"):
+            rows = bps_rows("out" if "out" in q else "in")
         else:
             rows = [(k, 0) for k in DOWN]
         result = [{"metric": {"source": n.lower(), "port_port_id": p}, "value": [time.time(), str(v)]}

@@ -407,5 +407,31 @@
     10
    ]
   }
+ ],
+ "uplinks": [
+  {
+   "node": "POP01-R01",
+   "port": "1/1/c6/1",
+   "isp": "ISP-A",
+   "capacity_bps": 4000000
+  },
+  {
+   "node": "POP01-R02",
+   "port": "1/1/c6/1",
+   "isp": "ISP-B",
+   "capacity_bps": 4000000
+  },
+  {
+   "node": "POP02-R01",
+   "port": "1/1/c6/1",
+   "isp": "ISP-C",
+   "capacity_bps": 4000000
+  },
+  {
+   "node": "POP02-R02",
+   "port": "1/1/c6/1",
+   "isp": "ISP-D",
+   "capacity_bps": 4000000
+  }
  ]
 }

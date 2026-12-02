@@ -42,6 +42,7 @@ EVENTS_FILE = STATE_FILE.with_name("events.json")
 DEMO = os.environ.get("DEMO", "0") == "1"
 
 LINKS = {l["id"]: l for l in TOPO["links"]}
+UPLINKS = TOPO.get("uplinks", [])       # ISP uplinks: shown on the page, never acted on
 LOCK = threading.Lock()
 EV_LOCK = threading.Lock()
 last_action = {}          # (node, port) -> time of the last action
@@ -102,6 +103,20 @@ def live_view(quiet=False):
         if not quiet:
             log(f"WARN Prometheus not reachable ({e}); assuming idle links")
     return util, down
+
+
+def rates():
+    """Return (out_bps, in_bps) per (node, port). Only for display, so errors just give empty tables."""
+    out = []
+    for query in ("link:out_bps", "link:in_bps"):
+        table = {}
+        try:
+            for s in prom(query):
+                table[(s["metric"]["source"].upper(), s["metric"]["port_port_id"])] = float(s["value"][1])
+        except Exception:
+            pass
+        out.append(table)
+    return out
 
 
 # ------------------------------ topology -----------------------------------
@@ -346,10 +361,18 @@ def short(e):
 # ------------------------------ web page -----------------------------------
 def status():
     util, down = live_view(quiet=True)
+    out_bps, in_bps = rates()
     autos = load_state()["auto_lsps"]
+    uplinks = []
+    for u in UPLINKS:
+        key, cap = (u["node"], u["port"]), u["capacity_bps"]
+        uplinks.append({**u, "up": key not in down, "down_bps": in_bps.get(key), "up_bps": out_bps.get(key),
+                        "util_down": in_bps[key] / cap if key in in_bps else None,
+                        "util_up": out_bps[key] / cap if key in out_bps else None})
     links = [{"id": l["id"], "a": l["a"], "b": l["b"], "a_port": l["a_port"], "b_port": l["b_port"],
               "kind": l["kind"], "metric": l["metric"], "up": link_up(l, down),
               "util_ab": util.get((l["a"], l["a_port"])), "util_ba": util.get((l["b"], l["b_port"])),
+              "bps_ab": out_bps.get((l["a"], l["a_port"])), "bps_ba": out_bps.get((l["b"], l["b_port"])),
               "lsps": [x["name"] + " (" + x["head"] + ")" for x in autos if l["id"] in x["links"]]}
              for l in LINKS.values()]
     nodes = [{"name": n, "role": v["role"], "loopback": v["loopback"], "mgmt": v["mgmt"],
@@ -359,7 +382,7 @@ def status():
     return {"mode": "dry-run" if DRY_RUN else "live", "demo": DEMO, "cli": CLI_MODE, "threshold": THRESHOLD,
             "max_auto": MAX_AUTO, "capacity_bps": TOPO["capacity_bps"], "prometheus_ok": PROM["ok"],
             "now": time.strftime("%F %T"), "uptime_s": int(time.time() - START), "counters": COUNTERS,
-            "nodes": nodes, "links": links, "auto_lsps": autos, "events": events}
+            "nodes": nodes, "links": links, "uplinks": uplinks, "auto_lsps": autos, "events": events}
 
 
 def metrics():

@@ -24,6 +24,8 @@ done
 
 echo "== Starting gnmic, Prometheus, Alertmanager, Grafana, controller =="
 sudo docker compose up -d --build
+# A git pull replaces the config files, and a running container keeps the old copy until it restarts.
+sudo docker compose restart prometheus grafana
 sleep 15
 sudo docker compose ps
 

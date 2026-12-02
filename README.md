@@ -161,6 +161,17 @@ http://localhost:8080.
 The page has no login. That is fine in the lab; in production it must sit behind authentication,
 because the button changes router configuration.
 
+### ISP uplinks (monitored only)
+
+The Internet-facing ports of the POP routers are shown in Grafana and on the controller page, with their own
+alerts (`IspUplinkHighUtilisation`, `IspUplinkDown`). The controller never acts on them: they are balanced by
+hand with BGP (prepend on the IGW side). Only `CarrierLinkCongested` is routed to the controller.
+
+In the lab the port towards the iperf VM (`1/1/c6/1`) plays the uplink, because that is where the "Internet"
+traffic enters. The list is `UPLINKS` in `gen_lab.py`: router, connector, ISP name, capacity. Edit it, run
+`python gen_lab.py` (it rewrites `controller/topology.json` and `monitoring/rules.yml`), then `bash setup-vm.sh`.
+Download is traffic coming in from the ISP, upload is traffic going out to it.
+
 ## 6. Test scenario
 
 1. Start the iperf3 flow. Grafana shows about 45 % on POP01-R01 1/1/c2/1 and 1/1/c3/1 (two pinned LSPs).

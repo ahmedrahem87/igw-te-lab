@@ -36,16 +36,23 @@
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
   .panel > .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
   .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+  .stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
   @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
   svg { width: 100%; height: auto; display: block; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 12.5px; margin-left: auto; }
   .legend i { display: inline-block; width: 22px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
   .site { fill: var(--site); stroke: var(--line); }
   .sitelabel { fill: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .6px; }
+  .node { cursor: pointer; }
   .node rect { fill: var(--panel); stroke-width: 2; }
   .node text { fill: var(--ink); font-size: 12.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
   .node.pop rect { stroke: var(--pop); } .node.igw rect { stroke: var(--igw); }
   .node.offline { opacity: .45; } .node.offline rect { stroke-dasharray: 4 3; }
+  .node.sel rect { stroke-width: 4; }
+  .isp rect { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 3; }
+  .isp text { fill: var(--ink); font-size: 12.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .isp text.sub { fill: var(--muted); font-size: 11px; font-weight: 500; }
+  .dim { opacity: .13; }
   .link { fill: none; stroke-width: 4; stroke-linecap: round; }
   .link.down { stroke-dasharray: 3 7; }
   .lsp { fill: none; stroke: var(--auto); stroke-width: 3; stroke-dasharray: 9 7; stroke-linecap: round;
@@ -60,11 +67,20 @@
   td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
   .scroll { overflow-x: auto; }
   .empty { color: var(--muted); padding: 14px 0 6px; }
-  button { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  .note, .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 8px; }
+  .hint { margin: 8px 0 0; }
+  .bar { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--line);
+         vertical-align: middle; margin-right: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .state { font-weight: 600; } .state.up { color: var(--ok); } .state.down { color: var(--bad); }
+  #detail { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  #detail h3 { font-size: 14px; margin: 0 0 6px; }
+  button.danger { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
            border: 1px solid var(--bad); color: var(--bad); background: transparent; margin-left: auto; }
-  button:hover:not(:disabled) { background: var(--bad); color: var(--panel); }
-  button:disabled { opacity: .4; cursor: default; }
-  .events { max-height: 520px; overflow-y: auto; }
+  button.danger:hover:not(:disabled) { background: var(--bad); color: var(--panel); }
+  button.danger:disabled { opacity: .4; cursor: default; }
+  .events { max-height: 640px; overflow-y: auto; }
   .ev { display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
   .ev:first-child { border-top: 0; }
   .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--idle); }
@@ -99,17 +115,26 @@
         <span><i style="background:var(--auto)"></i>automatic LSP</span>
       </div>
     </div>
-    <svg id="topo" viewBox="0 0 1000 540" role="img" aria-label="Network topology with link utilisation"></svg>
+    <svg id="topo" viewBox="0 0 1000 660" role="img" aria-label="Network topology with link utilisation"></svg>
+    <p class="hint" id="hint">Percentages show the download direction (ISP to POP, POP to IGW). Click a router to see its ports.</p>
+    <div id="detail" hidden></div>
   </section>
 
   <div class="cols">
-    <section class="panel">
-      <div class="head">
-        <h2>Active automatic LSPs</h2>
-        <button id="cleanup" disabled>Remove all</button>
-      </div>
-      <div class="scroll" id="lsps"></div>
-    </section>
+    <div class="stack">
+      <section class="panel">
+        <div class="head"><h2>ISP uplinks</h2></div>
+        <p class="note">Monitored only. The controller never changes them; adjust by hand with BGP (prepend on the IGW side).</p>
+        <div class="scroll" id="uplinks"></div>
+      </section>
+      <section class="panel">
+        <div class="head">
+          <h2>Active automatic LSPs</h2>
+          <button id="cleanup" class="danger" disabled>Remove all</button>
+        </div>
+        <div class="scroll" id="lsps"></div>
+      </section>
+    </div>
     <section class="panel">
       <div class="head"><h2>Event history</h2></div>
       <div class="events" id="events"></div>
@@ -120,11 +145,12 @@
 <script>
 const NS = "http://www.w3.org/2000/svg";
 const POS = {
-  "POP02-R01": [130, 85], "POP02-R02": [330, 85], "POP01-R01": [670, 85], "POP01-R02": [870, 85],
-  "DC02-IGW01": [160, 405], "DC02-IGW02": [360, 470], "DC01-IGW01": [640, 405], "DC01-IGW02": [840, 470]
+  "POP02-R01": [130, 205], "POP02-R02": [330, 205], "POP01-R01": [670, 205], "POP01-R02": [870, 205],
+  "DC02-IGW01": [160, 525], "DC02-IGW02": [360, 590], "DC01-IGW01": [640, 525], "DC01-IGW02": [840, 590]
 };
-const SITES = [[40, 28, 380, 114, "POP02"], [580, 28, 380, 114, "POP01"], [60, 348, 880, 178, "CORE"]];
-let lastEvents = "", threshold = 0.8;
+const SITES = [[40, 148, 380, 114, "POP02"], [580, 148, 380, 114, "POP01"], [60, 468, 880, 178, "CORE"]];
+const ISP_Y = 52;
+let lastEvents = "", threshold = 0.8, selected = null, last = null;
 
 function el(tag, attrs = {}, text) {
   const e = tag === "svg" || ["g", "rect", "line", "text", "title", "path"].includes(tag)
@@ -134,70 +160,180 @@ function el(tag, attrs = {}, text) {
   return e;
 }
 const pct = v => v == null ? "–" : Math.round(v * 100) + " %";
+function rate(v) {
+  if (v == null) return "–";
+  return v >= 1e9 ? (v / 1e9).toFixed(2) + " Gbit/s" : v >= 1e6 ? (v / 1e6).toFixed(2) + " Mbit/s"
+       : v >= 1e3 ? (v / 1e3).toFixed(0) + " kbit/s" : Math.round(v) + " bit/s";
+}
 function colour(v, up) {
   if (!up || v == null) return "var(--idle)";
   return v >= threshold ? "var(--bad)" : v >= 0.6 ? "var(--warn)" : "var(--ok)";
 }
+function pill(svg, x, y, text, fill) {
+  const w = 16 + text.length * 6.2, g = el("g", { class: "pct" });
+  g.append(el("rect", { x: x - w / 2, y: y - 9, width: w, height: 18, rx: 9 }));
+  g.append(el("text", { x, y, fill }, text));
+  svg.append(g);
+}
+function bar(v, up) {
+  const b = el("span", { class: "bar" }), i = el("i");
+  i.style.width = Math.min(100, Math.round((v || 0) * 100)) + "%";
+  i.style.background = colour(v, up);
+  b.append(i);
+  return b;
+}
+function meter(bps, v, up) {          // table cell: bar, percentage, rate
+  const td = el("td", { class: "num" });
+  td.append(bar(v, up), `${pct(v)} · ${rate(bps)}`);
+  return td;
+}
 function position(nodes) {            // known names use the drawing's layout, others fall into rows
   const pos = {}, extra = { pop: 0, igw: 0 };
-  for (const n of nodes) pos[n.name] = POS[n.name] || [120 + 190 * extra[n.role]++, n.role === "pop" ? 85 : 440];
+  for (const n of nodes) pos[n.name] = POS[n.name] || [120 + 190 * extra[n.role]++, n.role === "pop" ? 205 : 560];
   return pos;
+}
+function ispPositions(d, pos) {       // each ISP sits above its POP router; several uplinks fan out
+  const per = {}, out = [];
+  for (const u of d.uplinks) (per[u.node] ||= []).push(u);
+  for (const [node, list] of Object.entries(per)) list.forEach((u, i) =>
+    out.push([u, pos[node][0] + (i - (list.length - 1) / 2) * 120, ISP_Y]));
+  return out;
 }
 
 function drawTopology(d) {
   const svg = document.getElementById("topo"), pos = position(d.nodes);
+  const dim = (...names) => selected && !names.includes(selected) ? " dim" : "";
   svg.replaceChildren();
+  svg.append(el("text", { class: "sitelabel", x: 40, y: 16 }, "INTERNET · ISP UPLINKS (monitored only)"));
   for (const [x, y, w, h, name] of SITES) {
     svg.append(el("rect", { class: "site", x, y, width: w, height: h, rx: 14 }));
     svg.append(el("text", { class: "sitelabel", x: x + 14, y: y + (name === "CORE" ? h - 12 : 20) }, name));
   }
+  const labels = [], overlays = [], isps = [];
+  for (const [u, x, y] of ispPositions(d, pos)) {
+    const [px, py] = pos[u.node], worst = Math.max(u.util_down ?? -1, u.util_up ?? -1);
+    const v = worst < 0 ? null : worst;
+    const line = el("line", { x1: x, y1: y, x2: px, y2: py, stroke: colour(v, u.up),
+                              class: "link" + (u.up ? "" : " down") + dim(u.node) });
+    line.append(el("title", {}, `${u.isp}  <->  ${u.node} ${u.port}\n` +
+      `download ${rate(u.down_bps)} (${pct(u.util_down)})   upload ${rate(u.up_bps)} (${pct(u.util_up)})\n` +
+      `capacity ${rate(u.capacity_bps)}` + (u.up ? "" : "\nUPLINK DOWN")));
+    svg.append(line);
+    if (!dim(u.node) && (u.util_down != null || !u.up))
+      labels.push([x + (px - x) * 0.5, y + (py - y) * 0.42, u.up ? "↓ " + pct(u.util_down) : "down",
+                   colour(u.util_down, u.up)]);
+    const g = el("g", { class: "isp" + dim(u.node) });
+    g.append(el("rect", { x: x - 54, y: y - 20, width: 108, height: 40, rx: 20 }));
+    g.append(el("text", { x, y: y - 7 }, u.isp));
+    g.append(el("text", { x, y: y + 9, class: "sub" }, u.up ? rate(u.down_bps) : "down"));
+    g.append(el("title", {}, `${u.isp}: uplink of ${u.node} port ${u.port}, capacity ${rate(u.capacity_bps)}`));
+    isps.push(g);
+  }
   const groups = {};
   for (const l of d.links) (groups[[l.a, l.b].sort().join("|")] ||= []).push(l);
-  const labels = [], overlays = [];
   for (const g of Object.values(groups)) g.forEach((l, i) => {
     const [x1, y1] = pos[l.a], [x2, y2] = pos[l.b];
     const len = Math.hypot(x2 - x1, y2 - y1), off = (i - (g.length - 1) / 2) * 11;
     const ox = -(y2 - y1) / len * off, oy = (x2 - x1) / len * off;
     const c = { x1: x1 + ox, y1: y1 + oy, x2: x2 + ox, y2: y2 + oy };
     const worst = Math.max(l.util_ab ?? -1, l.util_ba ?? -1), v = worst < 0 ? null : worst;
-    const line = el("line", { ...c, class: "link" + (l.up ? "" : " down"), stroke: colour(v, l.up) });
+    const line = el("line", { ...c, class: "link" + (l.up ? "" : " down") + dim(l.a, l.b), stroke: colour(v, l.up) });
     line.append(el("title", {}, `${l.a} ${l.a_port}  <->  ${l.b} ${l.b_port}\n` +
-      `${l.a} out: ${pct(l.util_ab)}   ${l.b} out: ${pct(l.util_ba)}\n` +
+      `${l.a} sends ${rate(l.bps_ab)} (${pct(l.util_ab)})   ${l.b} sends ${rate(l.bps_ba)} (${pct(l.util_ba)})\n` +
       (l.up ? "" : "LINK DOWN\n") + (l.lsps.length ? "automatic LSPs: " + l.lsps.join(", ") : "")));
     svg.append(line);
     if (l.lsps.length) overlays.push(el("line", { ...c, class: "lsp" }));
-    if (l.kind === "carrier" && (l.util_ab != null || !l.up)) {   // download direction: POP -> IGW
+    if (dim(l.a, l.b)) return;
+    if (l.kind === "carrier" && (l.util_ab != null || !l.up)) {        // download direction: POP -> IGW
       const t = 0.2 + 0.13 * i;
       labels.push([c.x1 + (c.x2 - c.x1) * t, c.y1 + (c.y2 - c.y1) * t,
                    l.up ? pct(l.util_ab) : "down", colour(l.util_ab, l.up)]);
+    } else if (l.kind !== "carrier" && (!l.up || (v ?? 0) >= 0.05)) {   // other links: busiest direction
+      labels.push([(c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2, l.up ? pct(v) : "down", colour(v, l.up)]);
     }
   });
   overlays.forEach(o => svg.append(o));
-  for (const [x, y, text, fill] of labels) {
-    const g = el("g", { class: "pct" });
-    g.append(el("rect", { x: x - 21, y: y - 9, width: 42, height: 18, rx: 9 }));
-    g.append(el("text", { x, y, fill }, text));
-    svg.append(g);
-  }
+  for (const [x, y, text, fill] of labels) pill(svg, x, y, text, fill);
+  isps.forEach(g => svg.append(g));
   for (const n of d.nodes) {
     const [x, y] = pos[n.name];
-    const g = el("g", { class: `node ${n.role}` + (n.online === false ? " offline" : "") });
+    const g = el("g", { class: `node ${n.role}` + (n.online === false ? " offline" : "") +
+                               (n.name === selected ? " sel" : "") });
     g.append(el("rect", { x: x - 62, y: y - 18, width: 124, height: 36, rx: 9 }));
     g.append(el("text", { x, y }, n.name));
     g.append(el("title", {}, `${n.name}\nloopback ${n.loopback}\nmanagement ${n.mgmt}` +
-      (n.online === false ? "\nno telemetry (offline)" : "")));
+      (n.online === false ? "\nno telemetry (offline)" : "") + "\nclick to see its ports"));
+    g.addEventListener("click", () => {
+      selected = selected === n.name ? null : n.name;
+      drawTopology(last); drawDetail(last);
+    });
     svg.append(g);
   }
 }
 
+function drawDetail(d) {              // ports of the router that was clicked
+  const box = document.getElementById("detail"), n = d.nodes.find(x => x.name === selected);
+  box.hidden = !n;
+  document.getElementById("hint").hidden = !!n;
+  if (!n) return;
+  const rows = [];
+  for (const u of d.uplinks) if (u.node === n.name)
+    rows.push([u.port, "ISP uplink", u.isp, u.up_bps, u.util_up, u.down_bps, u.util_down, u.up]);
+  for (const l of d.links) {
+    if (l.a === n.name) rows.push([l.a_port, l.kind, l.b + " " + l.b_port, l.bps_ab, l.util_ab, l.bps_ba, l.util_ba, l.up]);
+    if (l.b === n.name) rows.push([l.b_port, l.kind, l.a + " " + l.a_port, l.bps_ba, l.util_ba, l.bps_ab, l.util_ab, l.up]);
+  }
+  rows.sort((a, b) => a[0].localeCompare(b[0]));
+  const table = el("table"), head = el("tr");
+  ["Port", "Type", "Connected to", "Sending", "Receiving", "State"].forEach(h => head.append(el("th", {}, h)));
+  table.append(head);
+  for (const [port, kind, peer, out, uo, inn, ui, up] of rows) {
+    const tr = el("tr");
+    tr.append(el("td", { class: "path" }, port), el("td", {}, kind), el("td", {}, peer),
+              meter(out, uo, up), meter(inn, ui, up),
+              el("td", { class: "state " + (up ? "up" : "down") }, up ? "up" : "down"));
+    table.append(tr);
+  }
+  const wrap = el("div", { class: "scroll" });
+  wrap.append(table);
+  box.replaceChildren(el("h3", {}, `${n.name} · loopback ${n.loopback} · management ${n.mgmt}` +
+    (n.online === false ? " · no telemetry" : "")), wrap);
+}
+
+function drawUplinks(d) {
+  const box = document.getElementById("uplinks");
+  if (!d.uplinks.length)
+    return box.replaceChildren(el("div", { class: "empty" }, "No ISP uplinks defined (UPLINKS in gen_lab.py)."));
+  const table = el("table"), head = el("tr");
+  ["ISP", "POP router", "Port", "Download (from ISP)", "Upload (to ISP)", "State"].forEach(h => head.append(el("th", {}, h)));
+  table.append(head);
+  for (const u of d.uplinks) {
+    const tr = el("tr");
+    tr.append(el("td", {}, u.isp), el("td", {}, u.node), el("td", { class: "path" }, u.port),
+              meter(u.down_bps, u.util_down, u.up), meter(u.up_bps, u.util_up, u.up),
+              el("td", { class: "state " + (u.up ? "up" : "down") }, u.up ? "up" : "down"));
+    table.append(tr);
+  }
+  box.replaceChildren(table);
+}
+
 function drawKpis(d) {
   const hot = d.links.filter(l => l.up && Math.max(l.util_ab ?? 0, l.util_ba ?? 0) >= d.threshold).length;
-  const down = d.links.filter(l => !l.up).length;
+  const down = d.links.filter(l => !l.up).length + d.uplinks.filter(u => !u.up).length;
   const online = d.nodes.filter(n => n.online).length;
+  let busiest = null, total = null;
+  for (const u of d.uplinks) {
+    const v = Math.max(u.util_down ?? -1, u.util_up ?? -1);
+    if (v >= 0 && (busiest == null || v > busiest.v)) busiest = { v, isp: u.isp };
+    if (u.down_bps != null) total = (total ?? 0) + u.down_bps;
+  }
   const items = [
     [d.auto_lsps.length, "automatic LSPs active", d.auto_lsps.length ? "auto" : ""],
     [hot, "links congested now", hot ? "bad" : "ok"],
     [down, "links down", down ? "bad" : "ok"],
+    [busiest ? pct(busiest.v) : "–", "busiest ISP uplink" + (busiest ? ` (${busiest.isp})` : ""),
+     busiest ? (busiest.v >= d.threshold ? "bad" : "ok") : ""],
+    [rate(total), "download from all ISPs", ""],
     [d.prometheus_ok ? `${online} / ${d.nodes.length}` : "–", "routers sending telemetry", ""],
     [d.counters.created, "LSPs created since start", ""],
     [d.counters.failed, "failed pushes since start", d.counters.failed ? "bad" : ""]
@@ -255,6 +391,8 @@ function drawEvents(d) {
 async function refresh() {
   try {
     const d = await (await fetch("api/status")).json();
+    d.uplinks ||= [];
+    last = d;
     threshold = d.threshold;
     const mode = document.getElementById("mode");
     mode.textContent = d.mode === "live" ? "LIVE: changes routers" : "DRY RUN: logs only";
@@ -263,7 +401,7 @@ async function refresh() {
     document.getElementById("meta").textContent =
       `${d.cli} CLI · threshold ${pct(d.threshold)} · max ${d.max_auto} automatic LSPs per pair · ` +
       `Prometheus ${d.prometheus_ok ? "connected" : "NOT reachable"} · ${d.now}`;
-    drawKpis(d); drawTopology(d); drawLsps(d); drawEvents(d);
+    drawKpis(d); drawTopology(d); drawDetail(d); drawUplinks(d); drawLsps(d); drawEvents(d);
   } catch (err) {
     document.getElementById("meta").textContent = "controller not reachable: " + err.message;
   }
